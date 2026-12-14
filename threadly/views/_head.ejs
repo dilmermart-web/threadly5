@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><%= title %> - Threadly</title><link rel="stylesheet" href="/style.css"></head>
+<% const ch = typeof chan !== 'undefined' ? chan : null; %>
+<body<% if (ch) { %> class="<%= ch.theme === 'dark' ? 'dark' : '' %>" style="--pagebg:<%= ch.bg_color %>;--bd:<%= ch.border_color %>;--ac:<%= ch.accent_color %>"<% } %>>
+<div class="wrap">
+<div id="hdr" class="box">
+  <div class="top">
+    <a class="logo" href="/"><span class="badge"><i>T</i></span>Thread<b>ly</b></a><small class="tag">Broadcast Your Thoughts</small>
+    <form class="search" action="/browse" method="get"><input id="q" name="q" value="<%= q %>" maxlength="100" placeholder="Search threads"><button>Search</button></form>
+    <div class="acct"><% if (me) { %>Hi, <a href="/user/<%= me.username %>"><%= me.username %></a> | <a href="/settings">Settings</a> |
+      <form method="post" action="/logout" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="lnk">Log out</button></form>
+    <% } else { %><a href="/login">Log In</a> | <a href="/register">Sign Up</a><% } %></div>
+  </div>
+  <nav class="tabs"><a href="/">Home</a><a href="/browse">Browse Threads</a><a href="/categories">Categories</a><a href="/post">Post a Thread</a></nav>
+</div>
+<% if (flash) { %><div class="flash"><%= flash %></div><% } %>

@@ -1,0 +1,4 @@
+<div class="card"><a class="thumb" href="/thread/<%= t.id %>"><% if (t.image_url) { %><img src="<%= t.image_url %>" alt="" referrerpolicy="no-referrer"><% } else { %><span><%= t.icon %></span><% } %></a>
+<div class="cb"><a class="title" href="/thread/<%= t.id %>"><%= t.title %></a><p class="prev"><%= t.body %></p>
+<div class="meta">by <a href="/user/<%= t.username %>"><%= t.username %></a> &middot; <%= fmt(t.created_at) %> &middot; <%= t.views %> views &middot; <%= t.replies %> replies &middot;
+<span class="stars" title="<%= t.rating.toFixed(1) %> avg, <%= t.votes %> votes"><%= stars(t.rating) %></span></div></div></div>

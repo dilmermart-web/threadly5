@@ -1,0 +1,16 @@
+<%- include('_head') %>
+<div class="box narrow"><h2 class="bar">Channel Settings</h2><div class="pad">
+<form method="post" action="/settings" enctype="multipart/form-data" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label>Profile headline<input name="headline" maxlength="100" value="<%= u.headline %>"></label>
+<label>About me<textarea name="bio" rows="5" maxlength="1000"><%= u.bio %></textarea></label>
+<label>Avatar (cropped to 96x96, max 3 MB)<input type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+<label>Theme<select name="theme"><% [['classic','Classic Blue'],['olive','Olive Green'],['slate','Slate Gray'],['dark','Dark Mode'],['holiday','Holiday Red/Green'],['custom','Custom colors']].forEach(([k, l]) => { %>
+<option value="<%= k %>" <%= u.theme === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
+<p class="meta">Pick "Custom colors" to use the pickers below; presets override them.</p>
+<div class="colors"><label>Background<input type="color" name="bg_color" value="<%= u.bg_color %>"></label>
+<label>Box border<input type="color" name="border_color" value="<%= u.border_color %>"></label>
+<label>Accent<input type="color" name="accent_color" value="<%= u.accent_color %>"></label></div>
+<label>Featured thread<select name="featured_thread_id"><option value="">None</option>
+<% mine.forEach(t => { %><option value="<%= t.id %>" <%= u.featured_thread_id === t.id ? 'selected' : '' %>><%= t.title %></option><% }) %></select></label>
+<label class="chk"><input type="checkbox" name="guestbook" <%= u.guestbook_enabled ? 'checked' : '' %>> Show Channel Comments</label>
+<button>Save</button></form></div></div><%- include('_foot') %>

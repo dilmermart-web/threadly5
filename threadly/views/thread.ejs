@@ -1,0 +1,25 @@
+<%- include('_head') %>
+<div class="cols"><div class="main">
+<div class="box"><h2 class="bar"><%= t.title %></h2><div class="pad">
+ <% if (t.image_url) { %><img class="timg" src="<%= t.image_url %>" alt="" referrerpolicy="no-referrer"><% } %>
+ <p class="body"><%= t.body %></p>
+ <p class="meta">Posted <%= fmt(t.created_at) %> in <a href="/browse?cat=<%= t.slug %>"><%= t.cat %></a> &middot; <%= t.views %> views &middot; <%= t.replies %> replies</p>
+ <% if (me && me.id === t.user_id) { %><form method="post" action="/thread/<%= t.id %>/delete" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="lnk danger">Delete thread</button></form><% } %>
+</div>
+<div class="rate pad"><b>Rating:</b> <span class="stars big"><%= stars(t.rating) %></span> <%= t.rating.toFixed(1) %> average from <%= t.votes %> vote<%= t.votes === 1 ? '' : 's' %>
+ <% if (me) { %><form method="post" action="/thread/<%= t.id %>/rate" class="inl">Your rating: <input type="hidden" name="_csrf" value="<%= csrf %>">
+ <% for (let i = 1; i <= 5; i++) { %><button name="stars" value="<%= i %>" title="<%= i %> star<%= i > 1 ? 's' : '' %>" class="star<%= myStars >= i ? ' on' : '' %>">★</button><% } %></form>
+ <% } else { %> &middot; <a href="/login">Log in</a> to rate<% } %></div>
+<div class="pad"><b>Share / Permalink:</b> <input class="perma" readonly value="<%= permalink %>"></div></div>
+<div class="box" id="replies"><h2 class="bar">Replies (<%= replies.length %>)</h2>
+<% replies.forEach((r, i) => { %><div class="reply"><div class="rh"><a href="/user/<%= r.username %>"><%= r.username %></a> &middot; <%= fmt(r.created_at) %> <span class="rn">#<%= i + 1 %></span>
+<% if (me && me.id === r.user_id) { %><form method="post" action="/reply/<%= r.id %>/delete" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="lnk danger">delete</button></form><% } %></div>
+<p class="body pad"><%= r.body %></p></div><% }) %>
+<% if (!replies.length) { %><p class="pad">No replies yet.</p><% } %>
+<div class="pad"><% if (me) { %><form method="post" action="/thread/<%= t.id %>/reply" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<textarea name="body" rows="4" maxlength="3000" required placeholder="Write a reply (max 3,000 chars)"></textarea><button>Post Reply</button></form>
+<% } else { %><a href="/login">Log in</a> to reply.<% } %></div></div>
+</div><div class="side"><div class="box"><h2 class="bar">About the Author</h2><div class="pad mini">
+ <img class="av" src="<%= author.avatar_url || '/avatar.svg' %>" width="48" height="48" alt="">
+ <div><a href="/user/<%= author.username %>"><b><%= author.username %></b></a><br><small><%= author.headline %></small><br><small>Member since <%= fmt(author.created_at) %></small></div></div></div></div></div>
+<%- include('_foot') %>

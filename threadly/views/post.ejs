@@ -1,0 +1,9 @@
+<%- include('_head') %>
+<div class="box narrow"><h2 class="bar">Post a Thread</h2><div class="pad">
+<form method="post" action="/thread/new" enctype="multipart/form-data" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label>Title<input name="title" required minlength="3" maxlength="120"></label>
+<label>Category<select name="category_id"><% cats.forEach(c => { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select></label>
+<label>Your thread (max 3,000 chars)<textarea name="body" rows="8" required maxlength="3000"></textarea></label>
+<label>Image (optional, JPG/PNG/GIF/WEBP, max 3 MB)<input type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+<label>...or an https:// image URL<input name="image_url" maxlength="500" placeholder="https://"></label>
+<button>Post Thread</button></form></div></div><%- include('_foot') %>

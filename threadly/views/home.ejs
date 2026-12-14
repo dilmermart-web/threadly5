@@ -1,0 +1,16 @@
+<%- include('_head') %>
+<div class="cols"><div class="main">
+ <div class="box"><h2 class="bar">Featured Threads</h2><% featured.forEach(t => { %><%- include('_card', { t }) %><% }) %></div>
+ <div class="box"><h2 class="bar">Most Discussed Today</h2><% discussed.forEach(t => { %><%- include('_card', { t }) %><% }) %></div>
+</div><div class="side">
+ <div class="box"><h2 class="bar">Member Login</h2><div class="pad">
+ <% if (me) { %><p>Welcome back, <a href="/user/<%= me.username %>"><%= me.username %></a>!</p>
+  <h3>Quick Post</h3>
+  <form method="post" action="/thread/new" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="category_id" value="<%= cats[0].id %>">
+   <input name="title" placeholder="Title" required maxlength="120"><textarea name="body" placeholder="What's on your mind?" required maxlength="3000" rows="3"></textarea><button>Post</button></form>
+ <% } else { %><form method="post" action="/login" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input name="username" placeholder="Username" required maxlength="20"><input name="password" type="password" placeholder="Password" required maxlength="72"><button>Log In</button></form>
+  <p>New here? <a href="/register">Register</a> to post, reply and rate.</p><% } %></div></div>
+ <div class="box"><h2 class="bar">Top Categories</h2><ul class="list"><% cats.forEach(c => { %><li><%= c.icon %> <a href="/browse?cat=<%= c.slug %>"><%= c.name %></a> (<%= c.n %>)</li><% }) %></ul></div>
+ <div class="box"><h2 class="bar">Most Active Channels</h2><ul class="list"><% active.forEach(a => { %><li><a href="/user/<%= a.username %>"><%= a.username %></a> (<%= a.n %> posts)</li><% }) %></ul></div>
+</div></div><%- include('_foot') %>

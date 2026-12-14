@@ -1,0 +1,1 @@
+<%- include('_head') %><div class="box"><h2 class="bar">Categories</h2><ul class="list big"><% cats.forEach(c => { %><li><%= c.icon %> <a href="/browse?cat=<%= c.slug %>"><%= c.name %></a> (<%= c.n %> threads)</li><% }) %></ul></div><%- include('_foot') %>

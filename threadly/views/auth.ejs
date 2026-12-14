@@ -1,0 +1,6 @@
+<%- include('_head') %>
+<div class="box narrow"><h2 class="bar"><%= mode === 'login' ? 'Member Login' : 'Create your Channel' %></h2><div class="pad">
+<form method="post" action="/<%= mode %>" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label>Username<input name="username" required maxlength="20" <% if (mode === 'register') { %>pattern="[A-Za-z0-9_]{3,20}" title="3-20 letters, numbers or underscore"<% } %>></label>
+<label>Password<input name="password" type="password" required maxlength="72" <% if (mode === 'register') { %>minlength="8"<% } %>></label>
+<button><%= mode === 'login' ? 'Log In' : 'Sign Up' %></button></form></div></div><%- include('_foot') %>
