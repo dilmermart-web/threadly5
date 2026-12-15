@@ -20,8 +20,9 @@ const csrf = (req, res, next) => {
   next();
 };
 const limiter = (min, limit, extra = {}) => rateLimit({ windowMs: min * 60000, limit, standardHeaders: true, legacyHeaders: false,
-  handler: (req, res) => res.status(429).render('msg', { title: 'Slow down', msg: 'Too many requests. Please try again later.' }), ...extra });
-const regLimit = limiter(60, 3), loginLimit = limiter(15, 20), threadLimit = limiter(10, 3),
+  handler: (req, res) => { console.warn('rate limited', req.ip, req.method, req.path); res.status(429).render('msg', { title: 'Slow down', msg: 'Too many requests. Please try again later.' }); }, ...extra });
+// register: failed attempts (typos, taken username) don't use up the quota; login: only failed logins count
+const regLimit = limiter(60, 10, { skipFailedRequests: true }), loginLimit = limiter(15, 20, { skipSuccessfulRequests: true }), threadLimit = limiter(10, 3),
   replyLimit = limiter(10, 10), friendLimit = limiter(10, 20);
 const filesOf = req => req.files ? Object.values(req.files).flat() : (req.file ? [req.file] : []);
 const uploadLimit = limiter(15, 5, { skip: req => !filesOf(req).length });
@@ -83,7 +84,7 @@ router.post('/register', regLimit, csrf, async (req, res) => {
   const d = parse(z.object({ username: z.string().regex(/^[A-Za-z0-9_]{3,20}$/), password: z.string().min(8).max(72) }), req.body);
   if (d.username.toLowerCase() === 'threadly_team') throw Object.assign(new Error('That username is reserved.'), { status: 400 });
   try {
-    const r = await pool.query('INSERT INTO users (username,password_hash) VALUES ($1,$2) RETURNING id', [d.username, await bcrypt.hash(d.password, 12)]);
+    const r = await pool.query('INSERT INTO users (username,password_hash) VALUES ($1,$2) RETURNING id', [d.username, await bcrypt.hash(d.password, 10)]);
     await new Promise((ok, no) => req.session.regenerate(e => e ? no(e) : ok()));
     req.session.uid = r.rows[0].id;
     res.redirect('/settings');
@@ -281,3 +282,4 @@ router.post('/settings', need, upFields, csrf, uploadN, async (req, res) => {
 });
 
 module.exports = router;
+
