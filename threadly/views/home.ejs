@@ -12,5 +12,5 @@
   <input name="username" placeholder="Username" required maxlength="20"><input name="password" type="password" placeholder="Password" required maxlength="72"><button>Log In</button></form>
   <p>New here? <a href="/register">Register</a> to post, reply and rate.</p><% } %></div></div>
  <div class="box"><h2 class="bar">Top Categories</h2><ul class="list"><% cats.forEach(c => { %><li><%= c.icon %> <a href="/browse?cat=<%= c.slug %>"><%= c.name %></a> (<%= c.n %>)</li><% }) %></ul></div>
- <div class="box"><h2 class="bar">Most Active Channels</h2><ul class="list"><% active.forEach(a => { %><li><a href="/user/<%= a.username %>"><%= a.username %></a> (<%= a.n %> posts)</li><% }) %></ul></div>
+ <div class="box"><h2 class="bar">Most Active Channels</h2><ul class="list"><% active.forEach(a => { %><li><%- include('_u', { n: a.username }) %> (<%= a.n %> posts)</li><% }) %></ul></div>
 </div></div><%- include('_foot') %>

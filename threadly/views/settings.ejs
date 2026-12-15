@@ -6,10 +6,24 @@
 <label>Avatar (cropped to 96x96, max 3 MB)<input type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp"></label>
 <label>Theme<select name="theme"><% [['classic','Classic Blue'],['olive','Olive Green'],['slate','Slate Gray'],['dark','Dark Mode'],['holiday','Holiday Red/Green'],['custom','Custom colors']].forEach(([k, l]) => { %>
 <option value="<%= k %>" <%= u.theme === k ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
-<p class="meta">Pick "Custom colors" to use the pickers below; presets override them.</p>
-<div class="colors"><label>Background<input type="color" name="bg_color" value="<%= u.bg_color %>"></label>
+<p class="meta">Pick "Custom colors" to use the four color pickers below; presets override them. Background images below work with any theme.</p>
+<div class="colors"><label>Page background<input type="color" name="bg_color" value="<%= u.bg_color %>"></label>
 <label>Box border<input type="color" name="border_color" value="<%= u.border_color %>"></label>
-<label>Accent<input type="color" name="accent_color" value="<%= u.accent_color %>"></label></div>
+<label>Accent<input type="color" name="accent_color" value="<%= u.accent_color %>"></label>
+<label>Box color<input type="color" name="box_bg_color" value="<%= u.box_bg_color || '#FFFFFF' %>"></label></div>
+
+<fieldset class="stack"><legend><b>Channel background image</b></legend>
+<% if (u.bg_image_url) { %><small>Current: <%= u.bg_image_public_id ? 'uploaded image' : 'linked image' %></small><% } %>
+<label>Upload (max 3 MB)<input type="file" name="bg_image" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+<label>...or paste an https:// image URL<input name="bg_image_url" maxlength="500" placeholder="https://" value="<%= u.bg_image_public_id ? '' : (u.bg_image_url || '') %>"></label>
+<% if (u.bg_image_url) { %><label class="chk"><input type="checkbox" name="clear_bg_image"> Remove background image</label><% } %></fieldset>
+
+<fieldset class="stack"><legend><b>Box background image</b> <span class="hint">(a see-through overlay in your box color keeps text readable)</span></legend>
+<% if (u.box_image_url) { %><small>Current: <%= u.box_image_public_id ? 'uploaded image' : 'linked image' %></small><% } %>
+<label>Upload (max 3 MB)<input type="file" name="box_image" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+<label>...or paste an https:// image URL<input name="box_image_url" maxlength="500" placeholder="https://" value="<%= u.box_image_public_id ? '' : (u.box_image_url || '') %>"></label>
+<% if (u.box_image_url) { %><label class="chk"><input type="checkbox" name="clear_box_image"> Remove box image</label><% } %></fieldset>
+
 <label>Featured thread<select name="featured_thread_id"><option value="">None</option>
 <% mine.forEach(t => { %><option value="<%= t.id %>" <%= u.featured_thread_id === t.id ? 'selected' : '' %>><%= t.title %></option><% }) %></select></label>
 <label class="chk"><input type="checkbox" name="guestbook" <%= u.guestbook_enabled ? 'checked' : '' %>> Show Channel Comments</label>
