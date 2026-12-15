@@ -32,12 +32,12 @@ const uploadN = (req, res, next) => {
   const step = err => (err || ++i >= n) ? next(err) : uploadLimit(req, res, step);
   uploadLimit(req, res, step);
 };
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 1 },
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 3 },
   fileFilter: (req, f, cb) => cb(null, /^image\/(jpeg|png|gif|webp)$/.test(f.mimetype)) });
 const up = field => (req, res, next) => upload.single(field)(req, res, e =>
   e ? next(Object.assign(new Error('Image must be JPG/PNG/GIF/WEBP and under 3 MB.'), { status: 400 })) : next());
 const upFields = (req, res, next) => upload.fields([{ name: 'avatar', maxCount: 1 }, { name: 'bg_image', maxCount: 1 }, { name: 'box_image', maxCount: 1 }])(req, res, e =>
-  e ? next(Object.assign(new Error('Images must be JPG/PNG/GIF/WEBP and under 3 MB each.'), { status: 400 })) : next());
+  e ? next(Object.assign(new Error(e.code === 'LIMIT_FILE_SIZE' ? 'Each image must be under 3 MB.' : 'Could not read the upload. Use JPG/PNG/GIF/WEBP images under 3 MB each.'), { status: 400 })) : next());
 const flash = (req, m) => { req.session.flash = m; };
 
 const THEMES = {
