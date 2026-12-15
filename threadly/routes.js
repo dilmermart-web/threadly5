@@ -20,10 +20,10 @@ const csrf = (req, res, next) => {
   next();
 };
 const limiter = (min, limit, extra = {}) => rateLimit({ windowMs: min * 60000, limit, standardHeaders: true, legacyHeaders: false,
-  handler: (req, res) => { console.warn('rate limited', req.ip, req.method, req.path); res.status(429).render('msg', { title: 'Slow down', msg: 'Too many requests. Please try again later.' }); }, ...extra });
+  handler: (req, res) => { console.warn('rate limited', req.ip, req.method, req.path, 'xff=' + req.headers['x-forwarded-for']); res.status(429).render('msg', { title: 'Slow down', msg: 'Too many requests. Please try again later.' }); }, ...extra });
 // register: failed attempts (typos, taken username) don't use up the quota; login: only failed logins count
-const regLimit = limiter(60, 10, { skipFailedRequests: true }), loginLimit = limiter(15, 20, { skipSuccessfulRequests: true }), threadLimit = limiter(10, 3),
-  replyLimit = limiter(10, 10), friendLimit = limiter(10, 20);
+const regLimit = limiter(60, 10, { skipFailedRequests: true }), loginLimit = limiter(15, 20, { skipSuccessfulRequests: true }), threadLimit = limiter(10, 3, { skipFailedRequests: true }),
+  replyLimit = limiter(10, 10, { skipFailedRequests: true }), friendLimit = limiter(10, 20, { skipFailedRequests: true });
 const filesOf = req => req.files ? Object.values(req.files).flat() : (req.file ? [req.file] : []);
 const uploadLimit = limiter(15, 5, { skip: req => !filesOf(req).length });
 // counts every uploaded file against the 5 per 15 minutes limit
@@ -34,11 +34,12 @@ const uploadN = (req, res, next) => {
   uploadLimit(req, res, step);
 };
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 3 * 1024 * 1024, files: 3 },
-  fileFilter: (req, f, cb) => cb(null, /^image\/(jpeg|png|gif|webp)$/.test(f.mimetype)) });
+  fileFilter: (req, f, cb) => cb(/^image\/(jpe?g|pjpeg|png|gif|webp)$/.test(f.mimetype) ? null : Object.assign(new Error('bad type'), { code: 'BAD_TYPE' }), true) });
+const upErr = e => Object.assign(new Error(e.code === 'LIMIT_FILE_SIZE' ? 'Each image must be under 3 MB.' : e.code === 'BAD_TYPE' ? "That file type isn't supported. Use JPG, PNG, GIF or WEBP (iPhone HEIC photos won't work; screenshot it or export as JPG)." : 'Could not read the upload. Use JPG, PNG, GIF or WEBP images under 3 MB each.'), { status: 400 });
 const up = field => (req, res, next) => upload.single(field)(req, res, e =>
-  e ? next(Object.assign(new Error('Image must be JPG/PNG/GIF/WEBP and under 3 MB.'), { status: 400 })) : next());
+  e ? next(upErr(e)) : next());
 const upFields = (req, res, next) => upload.fields([{ name: 'avatar', maxCount: 1 }, { name: 'bg_image', maxCount: 1 }, { name: 'box_image', maxCount: 1 }])(req, res, e =>
-  e ? next(Object.assign(new Error(e.code === 'LIMIT_FILE_SIZE' ? 'Each image must be under 3 MB.' : 'Could not read the upload. Use JPG/PNG/GIF/WEBP images under 3 MB each.'), { status: 400 })) : next());
+  e ? next(upErr(e)) : next());
 const flash = (req, m) => { req.session.flash = m; };
 
 const THEMES = {
@@ -112,7 +113,7 @@ router.post('/thread/new', need, up('image'), csrf, threadLimit, uploadN, async 
   let img = null, pubId = null;
   if (req.file) {
     if (!cloud.enabled()) throw Object.assign(new Error('Image uploads are not configured on this server.'), { status: 503 });
-    const r = await cloud.upload(req.file.buffer, { folder: 'threadly/threads', transformation: [{ width: 800, crop: 'limit', quality: 'auto', fetch_format: 'auto' }] });
+    const r = await cloud.upload(req.file.buffer, { folder: 'threadly/threads', transformation: [{ width: 800, crop: 'limit' }] });
     img = r.url; pubId = r.id;
   } else if (d.image_url.trim()) {
     let u; try { u = new URL(d.image_url.trim()); } catch { u = null; }
@@ -233,9 +234,9 @@ router.post('/user/:username/friend/:action', need, csrf, friendLimit, async (re
 // ---------- settings ----------
 // avatar: upload only. bg_image / box_image: upload OR pasted https URL, plus a "remove" checkbox.
 const IMGS = [
-  { col: 'avatar', file: 'avatar', folder: 'threadly/avatars', t: [{ width: 96, height: 96, crop: 'fill', gravity: 'face', fetch_format: 'auto' }] },
-  { col: 'bg_image', file: 'bg_image', paste: true, folder: 'threadly/backgrounds', t: [{ width: 1600, crop: 'limit', quality: 'auto' }] },
-  { col: 'box_image', file: 'box_image', paste: true, folder: 'threadly/boxes', t: [{ width: 1600, crop: 'limit', quality: 'auto' }] }
+  { col: 'avatar', file: 'avatar', folder: 'threadly/avatars', t: [{ width: 96, height: 96, crop: 'fill', gravity: 'face' }] },
+  { col: 'bg_image', file: 'bg_image', paste: true, folder: 'threadly/backgrounds', t: [{ width: 1600, crop: 'limit' }] },
+  { col: 'box_image', file: 'box_image', paste: true, folder: 'threadly/boxes', t: [{ width: 1600, crop: 'limit' }] }
 ];
 const httpsUrl = s => {
   let u; try { u = new URL(s); } catch { u = null; }
@@ -282,4 +283,3 @@ router.post('/settings', need, upFields, csrf, uploadN, async (req, res) => {
 });
 
 module.exports = router;
-
