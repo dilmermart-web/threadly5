@@ -60,20 +60,33 @@ CREATE TABLE IF NOT EXISTS session (
 );
 CREATE INDEX IF NOT EXISTS session_expire ON session (expire);
 
--- Seed data (idempotent)
+-- Friends (one row per relationship; user_id = who sent the request)
+CREATE TABLE IF NOT EXISTS friends (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  friend_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, friend_id),
+  CHECK (user_id <> friend_id)
+);
+-- only one row per pair, whichever direction the request went
+CREATE UNIQUE INDEX IF NOT EXISTS friends_pair ON friends (LEAST(user_id, friend_id), GREATEST(user_id, friend_id));
+CREATE INDEX IF NOT EXISTS friends_friend ON friends (friend_id, status);
+
+-- Advanced profile customization (safe to re-run; existing users keep all data)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bg_image_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bg_image_public_id TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS box_bg_color CHAR(7) DEFAULT '#FFFFFF';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS box_image_url TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS box_image_public_id TEXT;
+-- channels that already use the Dark Mode preset keep their dark boxes
+UPDATE users SET box_bg_color = '#262626' WHERE theme = 'dark' AND box_bg_color = '#FFFFFF';
+
+-- Categories (the site needs these)
 INSERT INTO categories (slug,name,icon) VALUES
  ('general','General Discussion','💬'),('tech','Tech & Coding','💻'),('gaming','Gaming','🎮'),
  ('music-movies','Music & Movies','🎵'),('random','Random & Off-Topic','🎲')
 ON CONFLICT (slug) DO NOTHING;
--- password hash '!' can never match: the seed account cannot be logged into
-INSERT INTO users (username,password_hash,headline,bio) VALUES
- ('threadly_team','!','Official Threadly crew','Welcome to Threadly! Broadcast your thoughts.')
-ON CONFLICT DO NOTHING;
-INSERT INTO threads (user_id,category_id,title,body,views)
-SELECT u.id,c.id,v.title,v.body,v.views FROM (VALUES
- ('general','Welcome to Threadly - introduce yourself!','Hello world! Threadly is a place to broadcast your thoughts. Say hi, tell us what you are into, and rate the threads you like.',42),
- ('tech','What was your first programming language?','Mine was BASIC on a beige box in 2001. What did you start with, and do you still use it?',27),
- ('music-movies','Best albums of 2006?','Take a trip back: which records were on repeat for you back then? Rate this thread if you remember them too.',15)
-) AS v(cat,title,body,views)
-JOIN categories c ON c.slug=v.cat JOIN users u ON u.username='threadly_team'
-WHERE NOT EXISTS (SELECT 1 FROM threads);
+
+-- No starter content: remove the old seed threads if they exist
+DELETE FROM threads WHERE user_id = (SELECT id FROM users WHERE username = 'threadly_team');
