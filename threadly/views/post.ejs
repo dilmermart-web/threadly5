@@ -8,6 +8,6 @@
 <label>...or an https:// image URL<input name="image_url" maxlength="500" placeholder="https://"></label>
 <% if (videoOn) { %><fieldset class="stack"><legend><b>📼 Or post a video</b> <span class="hint">(MP4 or WEBM, up to 1:30 and 12 MB, instead of a photo)</span></legend>
 <label>Video<input type="file" name="video" accept="video/mp4,video/webm"></label>
-<label>Poster thumbnail (optional, max 1 MB)<input type="file" name="poster" accept="image/jpeg,image/png,image/webp"></label>
+<label>Poster thumbnail (optional, max 1 MB. Skip it and we'll grab a frame from your video)<input type="file" name="poster" accept="image/jpeg,image/png,image/webp"></label>
 <input type="hidden" name="duration_sec" value=""></fieldset><% } %>
 <button>Post Thread</button></form></div></div><%- include('_foot') %>
