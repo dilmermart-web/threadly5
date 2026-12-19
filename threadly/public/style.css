@@ -43,3 +43,26 @@ button.lnk{border:0;background:none;color:var(--ac);padding:0;text-decoration:un
 .fgrid img{width:48px;height:48px;border:2px solid var(--bd);background:#fff;object-fit:cover}.fgrid a{font-size:11px;overflow-wrap:anywhere}
 .pend{border-bottom:1px solid var(--bd);background:rgba(255,230,120,.25)}.pend .mini{margin-top:6px;align-items:center}
 .hint{font-weight:normal;color:#777;font-size:11px}
+
+/* ===== v2.0: retro video player (480x360, 4:3) ===== */
+.kt{width:480px;max-width:100%;background:#000;border:4px solid;border-color:#666 #111 #111 #666;box-shadow:0 0 0 1px #000,3px 3px 0 #bbb;margin:0 0 10px}
+.kt-screen{position:relative;width:100%;aspect-ratio:4/3;background:#000}
+.kt-screen video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.kt-big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:rgba(0,0,0,.55);color:#fff;font-size:28px;padding:0}
+.kt-big[hidden]{display:none}
+.kt-bar{display:flex;align-items:center;gap:6px;padding:4px 6px;background:linear-gradient(#5a5a5a,#222);border-top:1px solid #888;font:12px "Courier New",monospace;color:#ddd}
+.kt-bar button{padding:2px 7px;min-width:26px;background:linear-gradient(#777,#333);border:1px solid #111;color:#fff;border-radius:2px;font:12px "Courier New",monospace}
+.kt-scrub{flex:1;min-width:40px;height:12px;background:#111;border:1px inset #777;cursor:pointer;position:relative;touch-action:none}
+.kt-fill{height:100%;width:0;background:linear-gradient(#f55,#a00)}
+.kt-time{white-space:nowrap;color:#9f9}.kt-vol{width:60px;padding:0}
+.kt:fullscreen{width:100%;height:100%;max-width:none;border:0;display:flex;flex-direction:column}
+.kt:fullscreen .kt-screen{flex:1;aspect-ratio:auto}
+.ts{background:none;border:0;padding:0;color:var(--ac);font:inherit;font-weight:bold;text-decoration:underline;cursor:pointer}
+.thumb{position:relative}.film{font-size:38px}
+.dur{position:absolute;right:2px;bottom:2px;background:rgba(0,0,0,.8);color:#fff;font:bold 10px "Courier New",monospace;padding:0 4px;border-radius:2px}
+.vbadge{color:#c00;font-weight:bold;font-size:11px}
+.vtab{margin-left:auto}
+.mod{color:#080;font-weight:bold;font-size:11px}
+.rep{display:inline-block;font-size:11px;margin-right:6px;color:#777}.rep summary{cursor:pointer}.rep form{margin-top:3px}.rep input{width:170px}
+.rrow{border-top:1px solid var(--bd)}.rrow.prio{background:rgba(0,140,0,.08);border-left:4px solid #080}
+.quote{margin:6px 0;padding:4px 8px;border-left:3px solid var(--bd);background:rgba(0,0,0,.04);overflow-wrap:anywhere}
