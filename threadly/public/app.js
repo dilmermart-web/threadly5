@@ -24,26 +24,58 @@
   addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 })();
 
-// ---- Retro tape check: read the video's metadata BEFORE upload; reject > 90 s or > 10 MB; fill duration_sec ----
+// ---- Retro tape check: read the video's metadata BEFORE upload; reject > 90 s or > 12 MB; fill duration_sec;
+//      and, when no poster was picked, grab a frame from the clip to use as the thumbnail ----
 (function () {
   var v = document.querySelector('input[type=file][name=video]'); if (!v) return;
   var f = v.form, dur = f.querySelector('input[name=duration_sec]'), p = f.querySelector('input[name=poster]');
-  function reject(msg) { v.value = ''; v.dataset.ok = ''; dur.value = ''; alert('*** TAPE REJECTED ***\n\n' + msg); }
+  var auto = false; // true while the poster in the form was generated automatically
+  function clearAuto() { if (auto && p) p.value = ''; auto = false; }
+  function reject(msg) { clearAuto(); v.value = ''; v.dataset.ok = ''; dur.value = ''; alert('*** TAPE REJECTED ***\n\n' + msg); }
+  // Draw one frame of the clip onto a canvas and put it in the poster field. Any failure just means "no poster" (film-strip icon).
+  function makePoster(el, done) {
+    var finished = false, timer;
+    function end() { if (finished) return; finished = true; clearTimeout(timer); done(); }
+    try {
+      if (!p || p.files.length || !window.DataTransfer || !el.videoWidth) return end();
+      timer = setTimeout(end, 4000);
+      el.onseeked = function () {
+        try {
+          var w = Math.min(480, el.videoWidth), h = Math.round(w * el.videoHeight / el.videoWidth);
+          var c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(el, 0, 0, w, h);
+          c.toBlob(function (b) {
+            try {
+              if (b && b.size < 1000000 && !p.files.length && v.files.length) {
+                var dt = new DataTransfer(); dt.items.add(new File([b], 'poster.jpg', { type: 'image/jpeg' })); p.files = dt.files; auto = true;
+              }
+            } catch (e) {}
+            end();
+          }, 'image/jpeg', 0.82);
+        } catch (e) { end(); }
+      };
+      el.currentTime = Math.min(2, el.duration / 2);
+    } catch (e) { end(); }
+  }
   v.addEventListener('change', function () {
-    v.dataset.ok = ''; dur.value = ''; var file = v.files[0]; if (!file) return;
+    clearAuto(); v.dataset.ok = ''; dur.value = ''; var file = v.files[0]; if (!file) return;
     if (!/^video\/(mp4|webm)$/.test(file.type)) return reject('Only MP4 or WEBM tapes fit in the deck.');
     if (file.size > 12 * 1024 * 1024) return reject('This clip is ' + (file.size / 1048576).toFixed(1) + ' MB. The limit is 12 MB.');
-    var el = document.createElement('video'), url = URL.createObjectURL(file); el.preload = 'metadata';
+    var el = document.createElement('video'), url = URL.createObjectURL(file);
+    el.preload = 'auto'; el.muted = true; el.playsInline = true;
     el.onloadedmetadata = function () {
-      URL.revokeObjectURL(url); var s = el.duration;
-      if (!isFinite(s) || s <= 0) return reject("Couldn't read this clip's length. Try another file.");
-      if (s > 90.5) return reject('This clip is ' + Math.round(s) + ' seconds. The limit is 90 seconds (1:30).');
-      dur.value = Math.max(1, Math.min(90, Math.round(s))); v.dataset.ok = '1';
+      var s = el.duration;
+      if (!isFinite(s) || s <= 0) { URL.revokeObjectURL(url); return reject("Couldn't read this clip's length. Try another file."); }
+      if (s > 90.5) { URL.revokeObjectURL(url); return reject('This clip is ' + Math.round(s) + ' seconds. The limit is 90 seconds (1:30).'); }
+      dur.value = Math.max(1, Math.min(90, Math.round(s)));
+      makePoster(el, function () { URL.revokeObjectURL(url); v.dataset.ok = '1'; }); // form unlocks once the check (and poster grab) is done
     };
     el.onerror = function () { URL.revokeObjectURL(url); reject("This browser can't play that file. Try an MP4 (H.264) or WEBM."); };
     el.src = url;
   });
-  if (p) p.addEventListener('change', function () { if (p.files[0] && p.files[0].size > 1048576) { p.value = ''; alert('*** POSTER TOO BIG ***\n\nPoster thumbnails must be under 1 MB.'); } });
+  if (p) p.addEventListener('change', function () {
+    auto = false; // the user picked their own poster
+    if (p.files[0] && p.files[0].size > 1048576) { p.value = ''; alert('*** POSTER TOO BIG ***\n\nPoster thumbnails must be under 1 MB.'); }
+  });
 })();
 
 // ---- Retro player skin ----
