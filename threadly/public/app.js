@@ -32,7 +32,7 @@
   v.addEventListener('change', function () {
     v.dataset.ok = ''; dur.value = ''; var file = v.files[0]; if (!file) return;
     if (!/^video\/(mp4|webm)$/.test(file.type)) return reject('Only MP4 or WEBM tapes fit in the deck.');
-    if (file.size > 10 * 1024 * 1024) return reject('This clip is ' + (file.size / 1048576).toFixed(1) + ' MB. The limit is 10 MB.');
+    if (file.size > 12 * 1024 * 1024) return reject('This clip is ' + (file.size / 1048576).toFixed(1) + ' MB. The limit is 12 MB.');
     var el = document.createElement('video'), url = URL.createObjectURL(file); el.preload = 'metadata';
     el.onloadedmetadata = function () {
       URL.revokeObjectURL(url); var s = el.duration;
