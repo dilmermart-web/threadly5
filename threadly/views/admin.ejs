@@ -1,0 +1,11 @@
+<%- include('_head') %>
+<div class="box"><h2 class="bar">Admin Inbox (<%= reports.length %> open)</h2>
+<p class="pad meta">Reports from the moderator are listed first. Only the admin can see this page.</p>
+<% if (!reports.length) { %><p class="pad">No open reports.</p><% } %>
+<% reports.forEach(r => { %><div class="rrow<%= r.is_mod ? ' prio' : '' %>"><div class="pad">
+ <% if (r.is_mod) { %><b class="mod">★ PRIORITY</b> from <% } else { %>Reported by <% } %><%- include('_u', { n: r.reporter }) %> &middot; <%= fmt(r.created_at) %> &middot; <b><%= r.target_type %></b><br>
+ <b>Reason:</b> <%= r.reason %>
+ <div class="quote"><% if (r.gone) { %><i>Already removed.</i><% } else { %><b><%= r.author %></b>: <%= r.preview %> <a href="<%= r.link %>">[open]</a><% } %></div>
+ <% if (!r.gone) { %><form method="post" action="/admin/report/<%= r.id %>/delete" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="danger">Delete content</button></form> <% } %>
+ <form method="post" action="/admin/report/<%= r.id %>/dismiss" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button>Dismiss</button></form>
+</div></div><% }) %></div><%- include('_foot') %>

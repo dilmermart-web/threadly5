@@ -2,7 +2,7 @@
 <% const fb = (un, a, label, ret) => { %><form method="post" action="/user/<%= un %>/friend/<%= a %>" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><% if (ret) { %><input type="hidden" name="ret" value="me"><% } %><button><%= label %></button></form> <% } %>
 <div class="cols chan"><div class="side left">
 <div class="box"><h2 class="bar"><%- include('_u', { n: chan.username }) %></h2><div class="pad">
- <img class="av big" src="<%= chan.avatar_url || '/avatar.svg' %>" width="96" height="96" alt="">
+ <img class="av big" src="<%= img(chan.avatar_url) || '/avatar.svg' %>" width="96" height="96" alt="">
  <p><b><%= chan.headline || 'No headline yet' %></b></p>
  <p class="meta">Member since <%= fmt(chan.created_at) %><br><%= stats.views %> total thread views<br><%= stats.posts %> total posts</p>
  <% if (rel) { %><div class="fbtns">
@@ -14,13 +14,14 @@
 <div class="box"><h2 class="bar">About Me</h2><p class="pad body"><%= chan.bio || 'Nothing here yet.' %></p></div>
 <div class="box" id="friends"><h2 class="bar">Friends (<%= friendCount %>)</h2>
 <% if (pending.length) { %><div class="pad pend"><b>🔔 <%= pending.length %> pending friend request<%= pending.length === 1 ? '' : 's' %></b>
- <% pending.forEach(p => { %><div class="mini"><img class="av" src="<%= p.avatar_url || '/avatar.svg' %>" width="48" height="48" alt="">
+ <% pending.forEach(p => { %><div class="mini"><img class="av" src="<%= img(p.avatar_url) || '/avatar.svg' %>" width="48" height="48" alt="">
  <div><%- include('_u', { n: p.username }) %><br><% fb(p.username, 'accept', 'Accept', true) %><% fb(p.username, 'decline', 'Decline', true) %></div></div><% }) %></div><% } %>
-<% if (friends.length) { %><div class="fgrid"><% friends.forEach(f => { %><div><a href="/user/<%= f.username %>"><img src="<%= f.avatar_url || '/avatar.svg' %>" width="48" height="48" alt=""><br><%= f.username %></a>
- <% if (isAdminName(f.username)) { %><br><span class="adm">[ADMIN]</span><% } %></div><% }) %></div>
+<% if (friends.length) { %><div class="fgrid"><% friends.forEach(f => { %><div><a href="/user/<%= f.username %>"><img src="<%= img(f.avatar_url) || '/avatar.svg' %>" width="48" height="48" alt=""><br><%= f.username %></a>
+ <% if (isAdminName(f.username)) { %><br><span class="adm">[ADMIN]</span><% } %><% if (isModName(f.username)) { %><br><span class="mod">[MOD]</span><% } %></div><% }) %></div>
 <% } else { %><p class="pad">No friends yet.</p><% } %></div>
 <% if (chan.guestbook_enabled) { %><div class="box" id="comments"><h2 class="bar">Channel Comments</h2>
 <% comments.forEach(c => { %><div class="cmt"><b><%- include('_u', { n: c.username }) %></b> <small><%= fmt(c.created_at) %></small>
+ <% if (me && me.id !== c.author_id) { %><%- include('_report', { type: 'comment', id: c.id }) %><% } %>
  <% if (me && (me.id === c.author_id || me.id === chan.id || isAdmin)) { %><form method="post" action="/comment/<%= c.id %>/delete" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="lnk danger">x</button></form><% } %>
  <p class="body"><%= c.body %></p></div><% }) %>
 <% if (!comments.length) { %><p class="pad">No comments yet.</p><% } %>

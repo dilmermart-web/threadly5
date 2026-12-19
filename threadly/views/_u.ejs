@@ -1,1 +1,1 @@
-<a href="/user/<%= n %>"><%= n %></a><% if (isAdminName(n)) { %> <span class="adm">[ADMIN]</span><% } %>
+<a href="/user/<%= n %>"><%= n %></a><% if (isAdminName(n)) { %> <span class="adm">[ADMIN]</span><% } %><% if (isModName(n)) { %> <span class="mod">[MOD]</span><% } %>

@@ -1,9 +1,15 @@
 <%- include('_head') %>
+<% const isVid = t.media_type === 'video' && t.video_url; %>
 <div class="cols"><div class="main">
 <div class="box"><h2 class="bar"><%= t.title %></h2><div class="pad">
- <% if (t.image_url) { %><img class="timg" src="<%= t.image_url %>" alt="" referrerpolicy="no-referrer"><% } %>
+ <% if (isVid) { %>
+ <div class="kt" id="kt" data-dur="<%= t.duration_sec || 0 %>"><div class="kt-screen"><video src="<%= t.video_url %>"<% if (t.image_url) { %> poster="<%= img(t.image_url) %>"<% } %> playsinline preload="metadata"></video><button type="button" class="kt-big" aria-label="Play">▶</button></div>
+ <div class="kt-bar"><button type="button" class="kt-play" aria-label="Play or pause">▶</button><div class="kt-scrub" tabindex="0" role="slider" aria-label="Seek"><div class="kt-fill"></div></div>
+ <span class="kt-time">0:00 / <%= mss(t.duration_sec) %></span><button type="button" class="kt-mute" aria-label="Mute">🔊</button><input type="range" class="kt-vol" min="0" max="1" step="0.05" value="1" aria-label="Volume"><button type="button" class="kt-fs" aria-label="Fullscreen">⛶</button></div></div>
+ <% } else if (t.image_url) { %><img class="timg" src="<%= img(t.image_url) %>" alt="" referrerpolicy="no-referrer"><% } %>
  <p class="body"><%= t.body %></p>
  <p class="meta">Posted <%= fmt(t.created_at) %> in <a href="/browse?cat=<%= t.slug %>"><%= t.cat %></a> &middot; <%= t.views %> views &middot; <%= t.replies %> replies</p>
+ <% if (me && me.id !== t.user_id) { %><%- include('_report', { type: 'thread', id: t.id }) %><% } %>
  <% if (me && (me.id === t.user_id || isAdmin)) { %><form method="post" action="/thread/<%= t.id %>/delete" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="lnk danger">Delete thread</button></form><% } %>
 </div>
 <div class="rate pad"><b>Rating:</b> <span class="stars big"><%= stars(t.rating) %></span> <%= t.rating.toFixed(1) %> average from <%= t.votes %> vote<%= t.votes === 1 ? '' : 's' %>
@@ -13,13 +19,14 @@
 <div class="pad"><b>Share / Permalink:</b> <input class="perma" readonly value="<%= permalink %>"></div></div>
 <div class="box" id="replies"><h2 class="bar">Replies (<%= replies.length %>)</h2>
 <% replies.forEach((r, i) => { %><div class="reply"><div class="rh"><%- include('_u', { n: r.username }) %> &middot; <%= fmt(r.created_at) %> <span class="rn">#<%= i + 1 %></span>
+<% if (me && me.id !== r.user_id) { %><%- include('_report', { type: 'reply', id: r.id }) %><% } %>
 <% if (me && (me.id === r.user_id || isAdmin)) { %><form method="post" action="/reply/<%= r.id %>/delete" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="lnk danger">delete</button></form><% } %></div>
-<p class="body pad"><%= r.body %></p></div><% }) %>
+<p class="body pad"><% if (isVid) { %><%- linkTimes(r.body, t.duration_sec) %><% } else { %><%= r.body %><% } %></p></div><% }) %>
 <% if (!replies.length) { %><p class="pad">No replies yet.</p><% } %>
 <div class="pad"><% if (me) { %><form method="post" action="/thread/<%= t.id %>/reply" class="stack"><input type="hidden" name="_csrf" value="<%= csrf %>">
 <textarea name="body" rows="4" maxlength="3000" required placeholder="Write a reply (max 3,000 chars)"></textarea><button>Post Reply</button></form>
 <% } else { %><a href="/login">Log in</a> to reply.<% } %></div></div>
 </div><div class="side"><div class="box"><h2 class="bar">About the Author</h2><div class="pad mini">
- <img class="av" src="<%= author.avatar_url || '/avatar.svg' %>" width="48" height="48" alt="">
+ <img class="av" src="<%= img(author.avatar_url) || '/avatar.svg' %>" width="48" height="48" alt="">
  <div><b><%- include('_u', { n: author.username }) %></b><br><small><%= author.headline %></small><br><small>Member since <%= fmt(author.created_at) %></small></div></div></div></div></div>
 <%- include('_foot') %>

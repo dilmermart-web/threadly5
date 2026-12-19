@@ -1,9 +1,11 @@
 <%- include('_head') %>
+<% const tq = type === 'video' ? '&type=video' : ''; %>
 <div class="box"><h2 class="bar">Browse Threads</h2>
 <div class="pad"><div class="tabs sub">
 <% [['recent','Most Recent'],['viewed','Most Viewed'],['rated','Top Rated'],['discussed','Most Discussed']].forEach(([k, l]) => { %>
- <a class="<%= sort === k ? 'on' : '' %>" href="/browse?sort=<%= k %>&q=<%= encodeURIComponent(q) %>&cat=<%= encodeURIComponent(cat) %>"><%= l %></a><% }) %></div>
-<p class="meta">Category: <a href="/browse?sort=<%= sort %>&q=<%= encodeURIComponent(q) %>">All</a>
-<% cats.forEach(c => { %> | <a href="/browse?cat=<%= c.slug %>&sort=<%= sort %>&q=<%= encodeURIComponent(q) %>" class="<%= cat === c.slug ? 'on' : '' %>"><%= c.name %></a><% }) %></p></div>
+ <a class="<%= sort === k ? 'on' : '' %>" href="/browse?sort=<%= k %>&q=<%= encodeURIComponent(q) %>&cat=<%= encodeURIComponent(cat) %><%= tq %>"><%= l %></a><% }) %>
+ <a class="<%= type === 'video' ? 'on' : '' %> vtab" href="/browse?<%= type === 'video' ? '' : 'type=video&' %>sort=<%= sort %>&q=<%= encodeURIComponent(q) %>&cat=<%= encodeURIComponent(cat) %>">📼 Videos Only</a></div>
+<p class="meta">Category: <a href="/browse?sort=<%= sort %>&q=<%= encodeURIComponent(q) %><%= tq %>">All</a>
+<% cats.forEach(c => { %> | <a href="/browse?cat=<%= c.slug %>&sort=<%= sort %>&q=<%= encodeURIComponent(q) %><%= tq %>" class="<%= cat === c.slug ? 'on' : '' %>"><%= c.name %></a><% }) %></p></div>
 <% threads.forEach(t => { %><%- include('_card', { t }) %><% }) %>
 <% if (!threads.length) { %><p class="pad">No threads found.</p><% } %></div><%- include('_foot') %>

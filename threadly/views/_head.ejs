@@ -4,7 +4,7 @@
 if (ch) {
   const bb = ch.box_bg_color || '#FFFFFF', tx = txtOn(bb); dk = tx === '#EEEEEE';
   bs = '--pagebg:' + ch.bg_color + ';--bd:' + ch.border_color + ';--ac:' + ch.accent_color + ';--boxbg:' + bb + ';--tx:' + tx;
-  const bg = cssUrl(ch.bg_image_url), bx = cssUrl(ch.box_image_url);
+  const bg = cssUrl(img(ch.bg_image_url)), bx = cssUrl(img(ch.box_image_url));
   if (bg) bs += ';--bgimg:url(' + bg + ')';
   if (bx) bs += ';--boximg:linear-gradient(' + rgba(bb, 0.85) + ',' + rgba(bb, 0.85) + '),url(' + bx + ')'; // overlay keeps text readable
 } %>
@@ -14,7 +14,7 @@ if (ch) {
   <div class="top">
     <a class="logo" href="/"><span class="badge"><i>T</i></span>Thread<b>ly</b></a><small class="tag">Broadcast Your Thoughts</small>
     <form class="search" action="/browse" method="get"><input id="q" name="q" value="<%= q %>" maxlength="100" placeholder="Search threads"><button>Search</button></form>
-    <div class="acct"><% if (me) { %>Hi, <%- include('_u', { n: me.username }) %> | <a href="/settings">Settings</a> |
+    <div class="acct"><% if (me) { %>Hi, <%- include('_u', { n: me.username }) %> | <% if (isAdmin) { %><a href="/admin" class="<%= reportCount ? 'adm' : '' %>">Reports (<%= reportCount %>)</a> | <% } %><a href="/settings">Settings</a> |
       <form method="post" action="/logout" class="inl"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="lnk">Log out</button></form>
     <% } else { %><a href="/login">Log In</a> | <a href="/register">Sign Up</a><% } %></div>
   </div>

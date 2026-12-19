@@ -1,4 +1,5 @@
-<div class="card"><a class="thumb" href="/thread/<%= t.id %>"><% if (t.image_url) { %><img src="<%= t.image_url %>" alt="" referrerpolicy="no-referrer"><% } else { %><span><%= t.icon %></span><% } %></a>
-<div class="cb"><a class="title" href="/thread/<%= t.id %>"><%= t.title %></a><p class="prev"><%= t.body %></p>
+<% const vid = t.media_type === 'video'; %>
+<div class="card"><a class="thumb" href="/thread/<%= t.id %>"><% if (t.image_url) { %><img src="<%= img(t.image_url) %>" alt="" referrerpolicy="no-referrer"><% } else if (vid) { %><span class="film">🎞️</span><% } else { %><span><%= t.icon %></span><% } %><% if (vid) { %><b class="dur"><%= mss(t.duration_sec) %></b><% } %></a>
+<div class="cb"><% if (vid) { %><span class="vbadge">[VIDEO]</span> <% } %><a class="title" href="/thread/<%= t.id %>"><%= t.title %></a><p class="prev"><%= t.body %></p>
 <div class="meta">by <%- include('_u', { n: t.username }) %> &middot; <%= fmt(t.created_at) %> &middot; <%= t.views %> views &middot; <%= t.replies %> replies &middot;
 <span class="stars" title="<%= t.rating.toFixed(1) %> avg, <%= t.votes %> votes"><%= stars(t.rating) %></span></div></div></div>
