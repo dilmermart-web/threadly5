@@ -18,7 +18,7 @@ const H = require('./helpers');
 Object.assign(app.locals, H);
 app.use(helmet({ contentSecurityPolicy: { directives: {
   defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"],
-  mediaSrc: ["'self'", 'https:'],
+  mediaSrc: ["'self'", 'https:', 'blob:'], // blob: lets the upload form read a chosen clip's length before sending it
   imgSrc: ["'self'", 'data:', 'https:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], formAction: ["'self'"] } } }));
 app.use(cors({ origin: process.env.FRONTEND_URL || false, credentials: true }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
