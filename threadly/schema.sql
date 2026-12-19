@@ -90,3 +90,23 @@ ON CONFLICT (slug) DO NOTHING;
 
 -- No starter content: remove the old seed threads if they exist
 DELETE FROM threads WHERE user_id = (SELECT id FROM users WHERE username = 'threadly_team');
+
+-- ===== Broadcast Update v2.0 =====
+-- Video threads (clips live on Cloudflare R2; the optional poster thumbnail reuses image_url/image_public_id on Cloudinary)
+ALTER TABLE threads ADD COLUMN IF NOT EXISTS media_type VARCHAR(10) NOT NULL DEFAULT 'image';
+ALTER TABLE threads ADD COLUMN IF NOT EXISTS video_url TEXT;
+ALTER TABLE threads ADD COLUMN IF NOT EXISTS video_key TEXT;
+ALTER TABLE threads ADD COLUMN IF NOT EXISTS duration_sec SMALLINT;
+CREATE INDEX IF NOT EXISTS threads_media ON threads (media_type, created_at DESC);
+
+-- Reports sent to the admin inbox
+CREATE TABLE IF NOT EXISTS reports (
+  id SERIAL PRIMARY KEY,
+  reporter_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type VARCHAR(10) NOT NULL CHECK (target_type IN ('thread','reply','comment')),
+  target_id INT NOT NULL,
+  reason VARCHAR(200) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS reports_once ON reports (reporter_id, target_type, target_id);
+CREATE INDEX IF NOT EXISTS reports_created ON reports (created_at DESC);

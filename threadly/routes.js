@@ -1,6 +1,8 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs'), { z } = require('zod'), multer = require('multer'), rateLimit = require('express-rate-limit');
-const pool = require('./db'), cloud = require('./cloud');
+const crypto = require('crypto');
+const pool = require('./db'), cloud = require('./cloud'), r2 = require('./r2');
+const { MOD } = require('./helpers');
 
 // ---------- helpers ----------
 // Strip anything tag-like; EJS also escapes on output (defence in depth).
@@ -24,7 +26,8 @@ const limiter = (min, limit, extra = {}) => rateLimit({ windowMs: min * 60000, l
 // register: failed attempts (typos, taken username) don't use up the quota; login: only failed logins count
 const regLimit = limiter(60, 10, { skipFailedRequests: true }), loginLimit = limiter(15, 20, { skipSuccessfulRequests: true }), threadLimit = limiter(10, 3, { skipFailedRequests: true }),
   replyLimit = limiter(10, 10, { skipFailedRequests: true }), friendLimit = limiter(10, 20, { skipFailedRequests: true });
-const filesOf = req => req.files ? Object.values(req.files).flat() : (req.file ? [req.file] : []);
+// videos go to R2 (own 2-per-30-min limit), so only image files count toward the Cloudinary upload limit
+const filesOf = req => (req.files ? Object.values(req.files).flat() : (req.file ? [req.file] : [])).filter(f => f.fieldname !== 'video');
 const uploadLimit = limiter(15, 5, { skip: req => !filesOf(req).length });
 // counts every uploaded file against the 5 per 15 minutes limit
 const uploadN = (req, res, next) => {
@@ -42,6 +45,34 @@ const upFields = (req, res, next) => upload.fields([{ name: 'avatar', maxCount: 
   e ? next(upErr(e)) : next());
 const flash = (req, m) => { req.session.flash = m; };
 
+// ---------- video upload plumbing ----------
+const bad = m => Object.assign(new Error(m), { status: 400 });
+const uploadPost = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 3 },
+  fileFilter: (req, f, cb) => {
+    const ok = f.fieldname === 'video' ? /^video\/(mp4|webm)$/.test(f.mimetype)
+      : f.fieldname === 'poster' ? /^image\/(jpe?g|pjpeg|png|webp)$/.test(f.mimetype)
+      : /^image\/(jpe?g|pjpeg|png|gif|webp)$/.test(f.mimetype);
+    cb(ok ? null : Object.assign(new Error('bad type'), { code: 'BAD_TYPE' }), true);
+  } });
+const upPost = (req, res, next) => uploadPost.fields([{ name: 'image', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'poster', maxCount: 1 }])(req, res, e =>
+  e ? next(bad(e.code === 'LIMIT_FILE_SIZE' ? 'File too large: videos max 10 MB, photos 3 MB, posters 1 MB.'
+    : e.code === 'BAD_TYPE' ? 'Unsupported file. Photos: JPG/PNG/GIF/WEBP. Posters: JPG/PNG/WEBP. Videos: MP4 or WEBM.' : 'Could not read the upload.')) : next());
+const checkSizes = (req, res, next) => {
+  const F = req.files || {};
+  if ((F.image || []).some(f => f.size > 3 * 1024 * 1024)) return next(bad('Photos must be under 3 MB.'));
+  if ((F.poster || []).some(f => f.size > 1024 * 1024)) return next(bad('The poster thumbnail must be under 1 MB.'));
+  next();
+};
+// check the real bytes: MP4 has "ftyp" at byte 4, WEBM starts with the EBML header
+const sniffVideo = b => {
+  if (!b || b.length < 12) return null;
+  if (b.subarray(4, 8).toString('latin1') === 'ftyp') return 'mp4';
+  if (b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3) return 'webm';
+  return null;
+};
+const videoLimit = limiter(30, 2, { skipFailedRequests: true, skip: req => !(req.files && req.files.video) }); // max 2 videos / 30 min / IP
+const reportLimit = limiter(10, 5, { skipFailedRequests: true });
+
 const THEMES = {
   classic: { bg: '#EEF3FA', border: '#99B3D9', accent: '#0033CC', box: '#FFFFFF' },
   olive: { bg: '#EEF1E0', border: '#8A9A5B', accent: '#556B2F', box: '#FFFFFF' },
@@ -49,7 +80,7 @@ const THEMES = {
   dark: { bg: '#1B1B1B', border: '#555555', accent: '#66AAFF', box: '#262626' },
   holiday: { bg: '#F3EAEA', border: '#2E7D32', accent: '#B71C1C', box: '#FFFFFF' }
 };
-const LIST = `SELECT t.id,t.user_id,t.title,t.body,t.image_url,t.image_public_id,t.views,t.created_at,u.username,c.name cat,c.slug,c.icon,
+const LIST = `SELECT t.id,t.user_id,t.title,t.body,t.image_url,t.image_public_id,t.media_type,t.video_url,t.duration_sec,t.views,t.created_at,u.username,c.name cat,c.slug,c.icon,
   COALESCE((SELECT AVG(stars) FROM ratings r WHERE r.thread_id=t.id),0)::float rating,
   (SELECT COUNT(*) FROM ratings r WHERE r.thread_id=t.id)::int votes,
   (SELECT COUNT(*) FROM replies p WHERE p.thread_id=t.id)::int replies
@@ -61,10 +92,10 @@ const cats = async () => (await pool.query('SELECT c.*,(SELECT COUNT(*) FROM thr
 router.get('/', async (req, res) => {
   const [f, d, c, a] = await Promise.all([
     pool.query(LIST + ' ORDER BY rating DESC, t.views DESC LIMIT 4'),
-    pool.query(LIST + ' ORDER BY replies DESC, t.created_at DESC LIMIT 5'),
+    pool.query(LIST + " ORDER BY (SELECT COUNT(*) FROM replies p WHERE p.thread_id=t.id AND p.created_at >= now() - interval '24 hours') DESC, t.created_at DESC LIMIT 5"),
     cats(),
     pool.query(`SELECT u.username,((SELECT COUNT(*) FROM threads t WHERE t.user_id=u.id)+(SELECT COUNT(*) FROM replies r WHERE r.user_id=u.id))::int n
-                FROM users u ORDER BY n DESC, u.id LIMIT 5`)]);
+                FROM users u WHERE lower(u.username) <> 'threadly_team' ORDER BY n DESC, u.id LIMIT 5`)]);
   res.render('home', { title: 'Home', featured: f.rows, discussed: d.rows, cats: c, active: a.rows });
 });
 router.get('/categories', async (req, res) => res.render('categories', { title: 'Categories', cats: await cats() }));
@@ -74,8 +105,10 @@ router.get('/browse', async (req, res) => {
   const w = [], p = [];
   if (q) { p.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%'); w.push(`(t.title ILIKE $${p.length} OR t.body ILIKE $${p.length})`); }
   if (cat) { p.push(cat); w.push(`c.slug=$${p.length}`); }
+  const type = req.query.type === 'video' ? 'video' : '';
+  if (type) w.push("t.media_type='video'");
   const r = await pool.query(LIST + (w.length ? ' WHERE ' + w.join(' AND ') : '') + ' ORDER BY ' + SORT[sort] + ' LIMIT 50', p);
-  res.render('browse', { title: 'Browse Threads', threads: r.rows, sort, q, cat, cats: await cats() });
+  res.render('browse', { title: 'Browse Threads', threads: r.rows, sort, q, cat, type, cats: await cats() });
 });
 
 // ---------- auth ----------
@@ -106,29 +139,48 @@ router.post('/login', loginLimit, csrf, async (req, res) => {
 router.post('/logout', csrf, (req, res) => req.session.destroy(() => res.clearCookie('threadly.sid').redirect('/')));
 
 // ---------- threads ----------
-router.get('/post', need, async (req, res) => res.render('post', { title: 'Post a Thread', cats: await cats() }));
-router.post('/thread/new', need, up('image'), csrf, threadLimit, uploadN, async (req, res) => {
+router.get('/post', need, async (req, res) => res.render('post', { title: 'Post a Thread', cats: await cats(), videoOn: r2.enabled() }));
+router.post('/thread/new', need, upPost, csrf, checkSizes, threadLimit, videoLimit, uploadN, async (req, res) => {
   const d = parse(z.object({ title: txt(3, 120), body: txt(1, 3000), category_id: z.coerce.number().int().positive(),
     image_url: z.string().max(500).optional().default('') }), req.body);
-  let img = null, pubId = null;
-  if (req.file) {
-    if (!cloud.enabled()) throw Object.assign(new Error('Image uploads are not configured on this server.'), { status: 503 });
-    const r = await cloud.upload(req.file.buffer, { folder: 'threadly/threads', transformation: [{ width: 800, crop: 'limit' }] });
-    img = r.url; pubId = r.id;
-  } else if (d.image_url.trim()) {
-    let u; try { u = new URL(d.image_url.trim()); } catch { u = null; }
-    if (!u || u.protocol !== 'https:') throw Object.assign(new Error('Image URL must start with https://'), { status: 400 });
-    img = u.href;
-  }
+  const F = req.files || {}, vid = (F.video || [])[0], poster = (F.poster || [])[0], image = (F.image || [])[0];
+  const dur = parseInt(req.body.duration_sec, 10);
+  let img = null, pubId = null, vUrl = null, vKey = null, media = 'image', secs = null, id;
   try {
-    const r = await pool.query('INSERT INTO threads (user_id,category_id,title,body,image_url,image_public_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
-      [req.me.id, d.category_id, d.title, d.body, img, pubId]);
-    res.redirect('/thread/' + r.rows[0].id);
+    if (vid) {
+      const kind = sniffVideo(vid.buffer);
+      if (image || d.image_url.trim()) throw bad('Choose a photo or a video, not both.');
+      if (!kind) throw bad("That file isn't a real MP4 or WEBM video.");
+      if (!Number.isInteger(dur) || dur < 1 || dur > 90) throw bad('Videos must be between 1 second and 1:30 long.');
+      if (!r2.enabled()) throw Object.assign(new Error('Video uploads are not configured on this server.'), { status: 503 });
+      if (poster) {
+        if (!cloud.enabled()) throw Object.assign(new Error('Image uploads are not configured on this server.'), { status: 503 });
+        const r = await cloud.upload(poster.buffer, { folder: 'threadly/thumbs', transformation: [{ width: 480, crop: 'limit' }] });
+        img = r.url; pubId = r.id;
+      }
+      vKey = 'videos/' + crypto.randomUUID() + '.' + kind;
+      vUrl = await r2.upload(vid.buffer, vKey, kind === 'webm' ? 'video/webm' : 'video/mp4');
+      media = 'video'; secs = dur;
+    } else if (poster) {
+      throw bad('A poster thumbnail needs a video.');
+    } else if (image) {
+      if (!cloud.enabled()) throw Object.assign(new Error('Image uploads are not configured on this server.'), { status: 503 });
+      const r = await cloud.upload(image.buffer, { folder: 'threadly/threads', transformation: [{ width: 800, crop: 'limit' }] });
+      img = r.url; pubId = r.id;
+    } else if (d.image_url.trim()) {
+      let u; try { u = new URL(d.image_url.trim()); } catch { u = null; }
+      if (!u || u.protocol !== 'https:') throw bad('Image URL must start with https://');
+      img = u.href;
+    }
+    const r = await pool.query(`INSERT INTO threads (user_id,category_id,title,body,image_url,image_public_id,media_type,video_url,video_key,duration_sec)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [req.me.id, d.category_id, d.title, d.body, img, pubId, media, vUrl, vKey, secs]);
+    id = r.rows[0].id;
   } catch (e) {
-    await cloud.destroy(pubId);
-    if (e.code === '23503') throw Object.assign(new Error('Unknown category.'), { status: 400 });
+    await Promise.all([cloud.destroy(pubId), r2.destroy(vKey)]); // don't leave orphaned files behind
+    if (e.code === '23503') throw bad('Unknown category.');
     throw e;
   }
+  res.redirect('/thread/' + id);
 });
 router.get('/thread/:id', async (req, res, next) => {
   const id = pid(req); if (!id) return next();
@@ -159,9 +211,9 @@ router.post('/thread/:id/reply', need, csrf, replyLimit, async (req, res, next) 
 // Ownership is verified in SQL: the WHERE clause includes user_id.
 router.post('/thread/:id/delete', need, csrf, async (req, res, next) => {
   const id = pid(req); if (!id) return next();
-  const r = await pool.query('DELETE FROM threads WHERE id=$1 AND (user_id=$2 OR $3::boolean) RETURNING image_public_id', [id, req.me.id, req.isAdmin]);
+  const r = await pool.query('DELETE FROM threads WHERE id=$1 AND (user_id=$2 OR $3::boolean) RETURNING image_public_id,video_key', [id, req.me.id, req.isAdmin]);
   if (!r.rowCount) throw Object.assign(new Error('You can only delete your own threads.'), { status: 403 });
-  await cloud.destroy(r.rows[0].image_public_id);
+  await Promise.all([cloud.destroy(r.rows[0].image_public_id), r2.destroy(r.rows[0].video_key)]);
   res.redirect(req.isAdmin ? '/' : '/user/' + req.me.username);
 });
 router.post('/reply/:id/delete', need, csrf, async (req, res, next) => {
@@ -282,4 +334,53 @@ router.post('/settings', need, upFields, csrf, uploadN, async (req, res) => {
   res.redirect('/user/' + req.me.username);
 });
 
+// ---------- reports + admin inbox ----------
+router.post('/report', need, csrf, reportLimit, async (req, res) => {
+  const d = parse(z.object({ target_type: z.enum(['thread', 'reply', 'comment']), target_id: z.coerce.number().int().positive(), reason: txt(3, 200) }), req.body);
+  const Q = { thread: 'SELECT id AS back FROM threads WHERE id=$1', reply: 'SELECT thread_id AS back FROM replies WHERE id=$1',
+    comment: 'SELECT u.username AS back FROM channel_comments c JOIN users u ON u.id=c.channel_user_id WHERE c.id=$1' };
+  const t = (await pool.query(Q[d.target_type], [d.target_id])).rows[0];
+  if (!t) throw bad('That item no longer exists.');
+  const r = await pool.query('INSERT INTO reports (reporter_id,target_type,target_id,reason) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [req.me.id, d.target_type, d.target_id, d.reason]);
+  flash(req, r.rowCount ? 'Report sent to the admin. Thank you!' : 'You already reported that.');
+  res.redirect(d.target_type === 'comment' ? '/user/' + t.back + '#comments' : '/thread/' + t.back);
+});
+// admin only (req.isAdmin) - moderators and everyone else get a normal 404
+router.get('/admin', need, async (req, res, next) => {
+  if (!req.isAdmin) return next();
+  const q = await pool.query(`SELECT r.id,r.target_type,r.target_id,r.reason,r.created_at,u.username reporter,(lower(u.username)=$1) is_mod,
+      t.title t_title,tu.username t_author, rp.body r_body,rp.thread_id r_thread,ru.username r_author, cc.body c_body,cu.username c_author,cch.username c_channel
+    FROM reports r JOIN users u ON u.id=r.reporter_id
+    LEFT JOIN threads t ON r.target_type='thread' AND t.id=r.target_id LEFT JOIN users tu ON tu.id=t.user_id
+    LEFT JOIN replies rp ON r.target_type='reply' AND rp.id=r.target_id LEFT JOIN users ru ON ru.id=rp.user_id
+    LEFT JOIN channel_comments cc ON r.target_type='comment' AND cc.id=r.target_id LEFT JOIN users cu ON cu.id=cc.author_id LEFT JOIN users cch ON cch.id=cc.channel_user_id
+    ORDER BY (lower(u.username)=$1) DESC, r.created_at DESC LIMIT 100`, [MOD]);
+  const reports = q.rows.map(r => {
+    const x = r.target_type === 'thread' ? { text: r.t_title, author: r.t_author, link: '/thread/' + r.target_id }
+      : r.target_type === 'reply' ? { text: r.r_body, author: r.r_author, link: '/thread/' + r.r_thread }
+      : { text: r.c_body, author: r.c_author, link: '/user/' + r.c_channel + '#comments' };
+    return { ...r, gone: x.text == null, preview: String(x.text || '').slice(0, 300), author: x.author, link: x.link };
+  });
+  res.render('admin', { title: 'Admin Inbox', reports });
+});
+router.post('/admin/report/:id/dismiss', need, csrf, async (req, res, next) => {
+  const id = pid(req); if (!req.isAdmin || !id) return next();
+  await pool.query('DELETE FROM reports WHERE id=$1', [id]);
+  res.redirect('/admin');
+});
+router.post('/admin/report/:id/delete', need, csrf, async (req, res, next) => {
+  const id = pid(req); if (!req.isAdmin || !id) return next();
+  const rp = (await pool.query('SELECT target_type,target_id FROM reports WHERE id=$1', [id])).rows[0];
+  if (!rp) return res.redirect('/admin');
+  if (rp.target_type === 'thread') {
+    const r = await pool.query('DELETE FROM threads WHERE id=$1 RETURNING image_public_id,video_key', [rp.target_id]);
+    if (r.rows[0]) await Promise.all([cloud.destroy(r.rows[0].image_public_id), r2.destroy(r.rows[0].video_key)]);
+  } else if (rp.target_type === 'reply') await pool.query('DELETE FROM replies WHERE id=$1', [rp.target_id]);
+  else await pool.query('DELETE FROM channel_comments WHERE id=$1', [rp.target_id]);
+  await pool.query('DELETE FROM reports WHERE target_type=$1 AND target_id=$2', [rp.target_type, rp.target_id]);
+  flash(req, 'Content deleted and reports cleared.');
+  res.redirect('/admin');
+});
+
+router._t = { sniffVideo };
 module.exports = router;

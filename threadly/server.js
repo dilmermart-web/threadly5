@@ -18,6 +18,7 @@ const H = require('./helpers');
 Object.assign(app.locals, H);
 app.use(helmet({ contentSecurityPolicy: { directives: {
   defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"],
+  mediaSrc: ["'self'", 'https:'],
   imgSrc: ["'self'", 'data:', 'https:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], formAction: ["'self'"] } } }));
 app.use(cors({ origin: process.env.FRONTEND_URL || false, credentials: true }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
@@ -29,12 +30,16 @@ app.use(session({
 }));
 app.use(async (req, res, next) => {
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
-  res.locals.csrf = req.session.csrf; res.locals.q = ''; res.locals.me = null; req.me = null; req.isAdmin = res.locals.isAdmin = false;
+  res.locals.csrf = req.session.csrf; res.locals.q = ''; res.locals.me = null; req.me = null; req.isAdmin = res.locals.isAdmin = false; req.isMod = res.locals.isMod = false; res.locals.reportCount = 0;
   res.locals.flash = req.session.flash || null; delete req.session.flash;
   if (req.session.uid) {
     const r = await pool.query('SELECT id,username,avatar_url FROM users WHERE id=$1', [req.session.uid]);
     req.me = res.locals.me = r.rows[0] || null;
-    if (req.me) req.isAdmin = res.locals.isAdmin = H.isAdminName(req.me.username);
+    if (req.me) {
+      req.isAdmin = res.locals.isAdmin = H.isAdminName(req.me.username);
+      req.isMod = res.locals.isMod = H.isModName(req.me.username);
+      if (req.isAdmin) res.locals.reportCount = +(await pool.query('SELECT COUNT(*) FROM reports')).rows[0].count;
+    }
   }
   next();
 });
