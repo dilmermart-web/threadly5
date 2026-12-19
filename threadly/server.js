@@ -22,7 +22,7 @@ app.use(helmet({ contentSecurityPolicy: { directives: {
   imgSrc: ["'self'", 'data:', 'https:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], formAction: ["'self'"] } } }));
 app.use(cors({ origin: process.env.FRONTEND_URL || false, credentials: true }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0 } /* always revalidate (ETag) so updates show up right after a deploy */));
 app.use(session({
   store: new PgStore({ pool, tableName: 'session' }),
   secret: process.env.SESSION_SECRET, name: 'threadly.sid', resave: false, saveUninitialized: false,

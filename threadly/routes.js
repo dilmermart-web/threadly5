@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs'), { z } = require('zod'), multer = require('multer'), rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
-const pool = require('./db'), cloud = require('./cloud'), r2 = require('./r2');
+const pool = require('./db'), cloud = require('./cloud'), r2 = require('./r2'), thumb = require('./thumb');
 const { MOD } = require('./helpers');
 
 // ---------- helpers ----------
@@ -80,7 +80,7 @@ const THEMES = {
   dark: { bg: '#1B1B1B', border: '#555555', accent: '#66AAFF', box: '#262626' },
   holiday: { bg: '#F3EAEA', border: '#2E7D32', accent: '#B71C1C', box: '#FFFFFF' }
 };
-const LIST = `SELECT t.id,t.user_id,t.title,t.body,t.image_url,t.image_public_id,t.media_type,t.video_url,t.duration_sec,t.views,t.created_at,u.username,c.name cat,c.slug,c.icon,
+const LIST = `SELECT t.id,t.user_id,t.title,t.body,t.image_url,t.image_public_id,t.media_type,t.video_url,t.video_key,t.duration_sec,t.views,t.created_at,u.username,c.name cat,c.slug,c.icon,
   COALESCE((SELECT AVG(stars) FROM ratings r WHERE r.thread_id=t.id),0)::float rating,
   (SELECT COUNT(*) FROM ratings r WHERE r.thread_id=t.id)::int votes,
   (SELECT COUNT(*) FROM replies p WHERE p.thread_id=t.id)::int replies
@@ -157,6 +157,12 @@ router.post('/thread/new', need, upPost, csrf, checkSizes, threadLimit, videoLim
         if (!cloud.enabled()) throw Object.assign(new Error('Image uploads are not configured on this server.'), { status: 503 });
         const r = await cloud.upload(poster.buffer, { folder: 'threadly/thumbs', transformation: [{ width: 480, crop: 'limit' }] });
         img = r.url; pubId = r.id;
+      } else if (cloud.enabled()) {
+        // no poster picked (and none made by the browser): grab a frame on the server. Best effort - never blocks the post.
+        try {
+          const frame = await thumb.frame(vid.buffer, kind, dur);
+          if (frame) { const r = await cloud.upload(frame, { folder: 'threadly/thumbs', transformation: [{ width: 480, crop: 'limit' }] }); img = r.url; pubId = r.id; }
+        } catch { img = null; pubId = null; }
       }
       vKey = 'videos/' + crypto.randomUUID() + '.' + kind;
       vUrl = await r2.upload(vid.buffer, vKey, kind === 'webm' ? 'video/webm' : 'video/mp4');
