@@ -47,7 +47,7 @@ const flash = (req, m) => { req.session.flash = m; };
 
 // ---------- video upload plumbing ----------
 const bad = m => Object.assign(new Error(m), { status: 400 });
-const uploadPost = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 3 },
+const uploadPost = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 3 },
   fileFilter: (req, f, cb) => {
     const ok = f.fieldname === 'video' ? /^video\/(mp4|webm)$/.test(f.mimetype)
       : f.fieldname === 'poster' ? /^image\/(jpe?g|pjpeg|png|webp)$/.test(f.mimetype)
@@ -55,7 +55,7 @@ const uploadPost = multer({ storage: multer.memoryStorage(), limits: { fileSize:
     cb(ok ? null : Object.assign(new Error('bad type'), { code: 'BAD_TYPE' }), true);
   } });
 const upPost = (req, res, next) => uploadPost.fields([{ name: 'image', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'poster', maxCount: 1 }])(req, res, e =>
-  e ? next(bad(e.code === 'LIMIT_FILE_SIZE' ? 'File too large: videos max 10 MB, photos 3 MB, posters 1 MB.'
+  e ? next(bad(e.code === 'LIMIT_FILE_SIZE' ? 'File too large: videos max 12 MB, photos 3 MB, posters 1 MB.'
     : e.code === 'BAD_TYPE' ? 'Unsupported file. Photos: JPG/PNG/GIF/WEBP. Posters: JPG/PNG/WEBP. Videos: MP4 or WEBM.' : 'Could not read the upload.')) : next());
 const checkSizes = (req, res, next) => {
   const F = req.files || {};
